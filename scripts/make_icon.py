@@ -2,7 +2,7 @@
 import math, os
 from PIL import Image, ImageDraw
 
-here = os.path.dirname(os.path.abspath(__file__))
+here = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets")
 src = Image.open(os.path.join(here, "deadlock_logo.png")).convert("RGBA")
 K = 4                                                    # draw at 4x, shrink at the end for smooth edges
 LIGHT = (176, 228, 156, 255)                             # the logo's cream becomes this light green

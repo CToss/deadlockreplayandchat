@@ -50,7 +50,7 @@ Requirements: Windows, Python 3 and [Pillow](https://pypi.org/project/pillow/) (
 
 ```powershell
 pip install pillow
-python deadlock_replays.py
+python src/deadlock_replays.py
 ```
 
 Replays are saved to the folder shown in the **Save to** box (found automatically from your Steam install; change it with **Browse**).
@@ -71,7 +71,7 @@ Settings and caches (`settings.json`, `names.json`, `ranks.json`, `library.json`
 
 ```powershell
 pip install pyinstaller pillow
-./build_exe.ps1
+./scripts/build_exe.ps1
 ```
 
 ## Updates
@@ -83,5 +83,5 @@ The app checks this repo's latest release at startup (quietly, in the background
 To publish an update as the maintainer:
 
 ```powershell
-./publish_release.ps1 -Version 1.2.0 -Notes "What changed"
+./scripts/publish_release.ps1 -Version 1.2.0 -Notes "What changed"
 ```

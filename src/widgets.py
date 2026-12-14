@@ -80,7 +80,7 @@ class IconSlider(tk.Canvas):
         try:
             from PIL import Image
             import base64, io
-            im = Image.open(os.path.join(HERE, "app_preview.png")).convert("RGBA").resize((size, size), Image.LANCZOS)
+            im = Image.open(os.path.join(HERE, "assets", "app_preview.png")).convert("RGBA").resize((size, size), Image.LANCZOS)
             buf = io.BytesIO(); im.save(buf, "PNG")
             return tk.PhotoImage(data=base64.b64encode(buf.getvalue()))
         except Exception:

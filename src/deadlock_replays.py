@@ -228,7 +228,7 @@ class App(ChatTab, tk.Tk):
         try:                                              # own taskbar identity + window icon
             import ctypes
             ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("DeadlockReplayFinder")
-            ico = os.path.join(BUNDLE, "app.ico")
+            ico = os.path.join(BUNDLE, "assets", "app.ico")
             if os.path.exists(ico): self.iconbitmap(ico)
         except Exception:
             pass

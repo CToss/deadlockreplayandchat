@@ -3,11 +3,12 @@ the app's own data (settings, caches) goes to a per-user folder when packaged, o
 import os, re, sys
 
 FROZEN = bool(getattr(sys, "frozen", False))
-BUNDLE = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))     # assets, app.ico, app_preview.png
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))               # repo root (source layout: src/ lives inside it)
+BUNDLE = getattr(sys, "_MEIPASS", ROOT)                                          # contains assets/ (icons, emblems)
 if FROZEN:
     DATA = os.path.join(os.environ.get("APPDATA") or os.path.expanduser("~"), "DeadlockReplayFinder")
 else:
-    DATA = os.path.dirname(os.path.abspath(__file__))
+    DATA = ROOT
 try:
     os.makedirs(DATA, exist_ok=True)
 except OSError:
