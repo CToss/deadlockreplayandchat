@@ -1,0 +1,17 @@
+# personal / generated data (never commit)
+settings.json
+names.json
+ranks.json
+library.json
+chats.json
+translations.json
+icons/
+*.dem
+*.dem.bz2
+*.part
+__pycache__/
+*.pyc
+*.lnk
+dist/
+build/
+*.spec
