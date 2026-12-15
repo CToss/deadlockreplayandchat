@@ -373,17 +373,17 @@ class ChatTab:
         self._tr_busy = True
 
         def work():
-            done = 0
+            done, failed = 0, False
             try:
                 for t in todo:
                     if mid != self.chat_sel or not self.chat_tr.get(): break      # user moved on: stop, the new replay is next
                     try:
                         out, lang = translate(t)
                     except Exception as e:
-                        self.say(f"Translation stopped: {e}"); break
+                        self.say(f"Translation stopped: {e}"); failed = True; break
                     self.trans[t] = {"t": out, "l": lang}
                     done += 1
-                    if done % 5 == 0: self.after(0, self.render_chat)
+                    if done % 5 == 0: self.after(0, self.refresh_translations)
                     time.sleep(0.15)
             finally:
                 self._tr_busy = False
@@ -391,8 +391,11 @@ class ChatTab:
                     with open(TRANS_FILE, "w", encoding="utf-8") as f: json.dump(self.trans, f, ensure_ascii=False)
                 except OSError:
                     pass
-                self.after(0, self.render_chat)
-                if self.chat_tr.get(): self.after(0, self.translate_current)     # picks up whatever replay is open now
+                # Redraw only if something changed, and never auto-retry after an error: retrying instantly forever
+                # (network down) redrew the whole transcript in a loop = the flicker.
+                if done: self.after(0, self.refresh_translations)
+                if self.chat_tr.get() and not failed and (done or mid != self.chat_sel):
+                    self.after(0, self.translate_current)                         # picks up whatever replay is open now
         threading.Thread(target=work, daemon=True).start()
         self.say(f"Translating {len(todo)} new chat lines...")
 
@@ -528,10 +531,38 @@ class ChatTab:
                        fill="#c9a227" if allc else "#6fb3a8")
         return cv
 
+    def refresh_translations(self):
+        """Swap in translations by rebuilding only the bubbles that changed (a full redraw flickered the whole transcript)."""
+        t = self.chat_text
+        recs = getattr(self, "chat_recs", [])
+        if not recs: return
+        t.config(state="normal")
+        try:
+            for rec in recs:
+                new_tr = self.translation_for(rec["args"][6])
+                if new_tr == rec["tr"]: continue
+                old = rec["cv"]
+                nb = self.make_bubble(t, *rec["args"], new_tr)
+                t.window_configure(f"{rec['line']}.0", window=nb)
+                self.chat_tilts[:] = [x for x in self.chat_tilts if x[0] is not old]
+                self.chat_bubbles[:] = [nb if b is old else b for b in self.chat_bubbles]
+                old.destroy()
+                rec["cv"], rec["tr"] = nb, new_tr
+                if rec.get("i") is not None and rec["i"] < len(self.chat_lines):           # keep "Copy transcript" in step
+                    self.chat_lines[rec["i"]] = re.sub(r"  \[EN: .*\]$", "", self.chat_lines[rec["i"]]) + (f"  [EN: {new_tr}]" if new_tr else "")
+        except tk.TclError:
+            pass
+        finally:
+            t.config(state="disabled")
+
     def render_chat(self):
         t = self.chat_text; mid = self.chat_sel
+        # re-rendering the same view (translation arriving, resize, zoom) must not throw you back to the top
+        key = (mid, self.chat_q.get().strip().lower(), self.chat_all.get(), self.chat_team.get())
+        top = t.index("@0,0") if key == getattr(self, "_rc_key", None) else None
+        self._rc_key = key
         for b in self.chat_bubbles: b.destroy()
-        self.chat_bubbles, self.chat_tilts = [], []
+        self.chat_bubbles, self.chat_tilts, self.chat_recs = [], [], []
         c = self.chat_cached(mid) if mid else None
         t.config(state="normal"); t.delete("1.0", "end")
         self.chat_lines = []
@@ -554,16 +585,19 @@ class ChatTab:
             shown += 1
             ts = fmt_time(tick, rate)
             tr = self.translation_for(text)
-            b = self.make_bubble(t, pl["hero_id"] if pl else None, team, name, hero, ts, allc, text,
-                                 q if q in text.lower() else "", maxw, tr)
+            bargs = (pl["hero_id"] if pl else None, team, name, hero, ts, allc, text, q if q in text.lower() else "", maxw)
+            b = self.make_bubble(t, *bargs, tr)
             t.window_create("end", window=b)
             t.insert("end", "\n")
             self.chat_bubbles.append(b)
+            self.chat_recs.append({"line": shown, "args": bargs, "cv": b, "tr": tr})
             self.chat_lines.append(f"[{ts}] [{TEAM_NAME.get(team, '?')}] {name}" + (f" ({hero})" if hero else "")
                                    + f" {'(all)' if allc else '(team)'}: {text}" + (f"  [EN: {tr}]" if tr else ""))
+            self.chat_recs[-1]["i"] = len(self.chat_lines) - 1
         if not shown:
             t.insert("end", "  No chat messages in this replay." if not c["msgs"] else "  No messages match the filters.", "empty")
         t.config(state="disabled")
+        if top: t.update_idletasks(); t.yview(top)
 
     def copy_chat(self):
         if not self.chat_lines:

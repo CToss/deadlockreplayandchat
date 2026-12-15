@@ -446,9 +446,7 @@ class App(ChatTab, tk.Tk):
         t = self.chat_text
         t.configure(padx=csc(10), pady=csc(8), font=cF(10), spacing1=csc(4), spacing3=csc(4))
         if self.chat_sel and self.chat_cached(self.chat_sel):
-            frac = t.yview()[0]
             self.render_chat()
-            t.update_idletasks(); t.yview_moveto(frac)
 
     def set_mode(self, mode):
         self.mode.set(mode)
