@@ -631,7 +631,8 @@ class App(ChatTab, tk.Tk):
             img = None
             if path and os.path.exists(path):
                 img = self.load_scaled(path, size)
-            self.icon_cache[key] = img or tk.PhotoImage(width=size, height=size)
+            if not img: return tk.PhotoImage(width=size, height=size)     # not downloaded yet: blank, and ask again next time
+            self.icon_cache[key] = img
         return self.icon_cache[key]
 
     @staticmethod

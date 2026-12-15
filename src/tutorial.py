@@ -33,7 +33,7 @@ class Tutorial:
     def __init__(self, app):
         self.app, self.i, self.alive = app, 0, False
         self.phase, self.tilt_after, self.cfg_after, self.start_mode = 0, None, None, "normal"
-        self.head_item, self.frames = None, []
+        self.head_item, self.frames, self.head_hid, self.head_blank = None, [], None, False
         self.ov_geo = self.card_geo = None
         # (tab to show, widget to spotlight, title, text) -- speakers alternate Abrams, Solomon, Abrams ...
         self.steps = []
@@ -180,6 +180,8 @@ class Tutorial:
         a = self.app
         want = self.hero_ids[who]
         hid = next((i for i, n in a.hero_names.items() if n == want), (6, 85)[who])
+        self.head_hid = hid
+        self.head_blank = hid not in a.hero_icon_files
         return a.tilt_frames(hid, sc(HEAD))
 
     def show(self, switch=True):
@@ -272,6 +274,9 @@ class Tutorial:
         """Head tilts left / right every half second, like in the chat."""
         if not self.alive: return
         self.phase ^= 1
+        a = self.app
+        if self.head_blank and self.head_hid in a.hero_icon_files:      # head's icon was still downloading (first run): redraw now
+            self.show(switch=False); return
         try:
             if self.head_item and len(self.frames) > 1:
                 self.card_cv.itemconfig(self.head_item, image=self.frames[self.phase])

@@ -442,6 +442,7 @@ class ChatTab:
         if key in self.icon_cache: return self.icon_cache[key]
         frames = [self.icon(hid, size)]
         path = self.hero_icon_files.get(hid)
+        if not path: return frames                      # icon not downloaded yet: blank for now, don't remember it
         try:
             from PIL import Image
             import base64, io
