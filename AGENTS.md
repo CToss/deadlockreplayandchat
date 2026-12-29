@@ -39,16 +39,16 @@ out of a replay. Shipped as a single PyInstaller .exe through GitHub Releases; t
 
 ## Current state (2026-12-28)
 - Latest release: v1.1.2 (HEAD `3b3378d`), pushed and live. Main is in sync with origin.
-- **Uncommitted, unreleased work in `src/deadlock_replays.py`** (a match-ID feature, not yet reviewed or approved):
+- **Committed on main but NOT released** (match-ID feature in `src/deadlock_replays.py`; owner has not tried it yet):
   - Matches / Low Priority: a "Match ID" box; paste one or more IDs (any text, 5+ digit runs are parsed; URLs and
     `playdemo` lines work) and Search looks those matches up via `/v1/matches/metadata` in chunks of 40, ignoring other filters.
   - Downloads: a "Match ID" box that filters the list by part of an ID.
-  - Not yet tried by the owner, not in README, and not covered in the first-run tour. Next step: run it, show the owner, then commit.
+  - Not in README or the first-run tour yet. The next release will include it.
 
 ## Open items
 1. **Window-resize snap fix (NOT approved, not started in code).** On resize the UI scale changes in 0.1 steps
    after a 250 ms debounce (`on_root_configure` / `check_scale` / `apply_scale` in deadlock_replays.py), then rows are
    rebuilt, so the layout visibly "snaps" instead of following the drag smoothly. A fix was discussed but the owner has
    not approved any design; do not implement before asking. Exact fix details were not recorded; confirm intent with the owner.
-2. Review and finish the match-ID feature above (README + tour text), then release as 1.1.3 or 1.2.0 when approved.
+2. Owner to try the match-ID feature; add README + tour text; then release as 1.1.3 or 1.2.0 when approved.
 3. Exe is not code-signed, so Windows shows a SmartScreen warning (documented in the README).
