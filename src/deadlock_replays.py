@@ -1,7 +1,7 @@
 """Deadlock replay finder/downloader. Search recent matches by rank range (with sub-tiers) and hero,
 see win/loss, score and hero icons, copy/save match IDs, and download the replays you pick.
 Uses the public deadlock-api.com API. Stdlib only (Python 3.8+)."""
-import bz2, json, os, threading, time, tkinter as tk, urllib.parse, urllib.request
+import bz2, json, os, re, threading, time, tkinter as tk, urllib.parse, urllib.request
 import tkinter.font as tkfont
 from datetime import datetime
 from tkinter import filedialog, messagebox, ttk
@@ -249,6 +249,8 @@ class App(ChatTab, tk.Tk):
         self.names_tried, self._tip = set(), None
         self.dl_filter = tk.StringVar(value="all")
         self.src_filter = tk.StringVar(value="all")
+        self.match_q = tk.StringVar()                  # Matches / Low Priority: look up by match id
+        self.dl_q = tk.StringVar()                     # Downloads: filter the list by (part of) a match id
         try:
             self.lib = json.load(open(LIB_FILE, encoding="utf-8"))
         except Exception:
@@ -313,8 +315,13 @@ class App(ChatTab, tk.Tk):
         ttk.Label(f, text="Sort by", style="P.TLabel").grid(row=2, column=4, sticky="e", **pad)
         self.sort_cb = ModernCombo(f, values=["Newest", "Highest accuracy"], textvariable=self.sort_by, width=14)
         self.sort_cb.grid(row=2, column=5, sticky="w", **pad)
+        ttk.Label(f, text="Match ID", style="P.TLabel").grid(row=3, column=0, sticky="e", **pad)
+        self.id_entry = ModernEntry(f, textvariable=self.match_q, width=22); self.id_entry.grid(row=3, column=1, columnspan=2, sticky="w", **pad)
+        self.id_entry.entry.bind("<Return>", lambda e: self.thread(self.search))
+        ttk.Label(f, text="Paste one or more match IDs to find those replays; the other filters are ignored while this is filled.",
+                  style="P.TLabel").grid(row=3, column=3, columnspan=4, sticky="w", padx=6)
         ttk.Label(f, text="Accuracy = bullets hit / fired, per player (needs 50+ shots). Highest accuracy scans many "
-                          "recent matches, so it takes a bit longer.", style="P.TLabel").grid(row=3, column=0, columnspan=7, sticky="w", padx=12, pady=(0, 6))
+                          "recent matches, so it takes a bit longer.", style="P.TLabel").grid(row=4, column=0, columnspan=7, sticky="w", padx=12, pady=(0, 6))
         self.search_btn = ModernButton(f, "Search", lambda: self.thread(self.search), accent=True)
         self.search_btn.grid(row=0, column=6, rowspan=2, sticky="nsew", padx=12, pady=6)
 
@@ -345,6 +352,9 @@ class App(ChatTab, tk.Tk):
                 rb.pack(side="left", padx=2)
         seg("Show", self.dl_filter, (("all", "All"), ("normal", "Matches"), ("lowpri", "Low Priority")), 10)
         seg("From", self.src_filter, (("all", "Anywhere"), ("tool", "This app"), ("ingame", "In-game")), 14)
+        ttk.Label(d, text="Match ID", style="P.TLabel").pack(side="left", padx=(14, 4), pady=8)
+        ModernEntry(d, textvariable=self.dl_q, width=16).pack(side="left", padx=2)
+        self.dl_q.trace_add("write", lambda *_: self.apply_dl_filter())
         self.dl_info = ttk.Label(d, text="", style="P.TLabel"); self.dl_info.pack(side="left", padx=12)
         ModernButton(d, "Delete selected", self.delete_selected).pack(side="right", padx=3)
         ModernButton(d, "Open folder", lambda: os.startfile(self.outdir.get())).pack(side="right", padx=3)
@@ -695,7 +705,34 @@ class App(ChatTab, tk.Tk):
             self.hero_icon_files[h["id"]] = path
         self.say("Hero icons ready.")
 
+    @staticmethod
+    def parse_ids(text):
+        """Every run of 5+ digits in the text (so pasted lists, URLs or 'playdemo ...' lines all work), no repeats."""
+        return list(dict.fromkeys(int(x) for x in re.findall(r"\d{5,}", text)))
+
+    def search_ids(self, ids):
+        view = self.views[self.mode.get()]
+        self.say(f"Looking up {len(ids)} match ID{'s' if len(ids) != 1 else ''}...")
+        ms = []
+        for k in range(0, len(ids), 40):
+            chunk = ids[k:k + 40]
+            q = {"match_ids": ",".join(map(str, chunk)), "include_player_info": "true",
+                 "include_player_final_stats": "true", "include_more_info": "true", "limit": len(chunk)}
+            ms += get_json(f"{API}/v1/matches/metadata?" + urllib.parse.urlencode(q), timeout=120)
+        order = {i: n for n, i in enumerate(ids)}
+        ms.sort(key=lambda m: order.get(int(m["match_id"]), 0))
+        self.after(0, lambda: self.render(ms, None, view=view))
+        miss = [i for i in ids if i not in {int(m["match_id"]) for m in ms}]
+        self.say(f"{len(ms)} of {len(ids)} matches found." + (f" Not found: {', '.join(map(str, miss))}." if miss else
+                 " Click rows to select, then download."))
+
     def search(self):
+        qt = self.match_q.get().strip()
+        if qt:
+            ids = self.parse_ids(qt)
+            if not ids:
+                self.say("That doesn't look like a match ID (expected a number of 5+ digits)."); return
+            return self.search_ids(ids)
         lo, hi = BADGES[self.min_b.get()], BADGES[self.max_b.get()]
         if lo > hi: lo, hi = hi, lo
         thr = max(0, min(100, self.min_acc.get())) / 100
@@ -1314,12 +1351,14 @@ class App(ChatTab, tk.Tk):
         if self.mode.get() != "downloads": return
         v = self.views["downloads"]
         want, srcf = self.dl_filter.get(), self.src_filter.get()
+        idq = "".join(ch for ch in self.dl_q.get() if ch.isdigit())
         shown = []
         for i in v.order:
             c = v.cards[i]
             if want == "lowpri" and not c["_low"]: continue
             if want == "normal" and (c["_low"] or c.get("_stub")): continue
             if srcf not in ("all", c["src"]): continue
+            if idq and idq not in str(i): continue
             shown.append(i)
         if shown != v.shown:
             for i in v.order:
